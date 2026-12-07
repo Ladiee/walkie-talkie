@@ -50,7 +50,7 @@ class WalkieTalkieDaemon {
             $dotenv->load();
         }
 
-        $this->host = $_ENV['WEBSOCKET_HOST'] ?? 'localhost';
+        $this->host = $_ENV['WEBSOCKET_HOST'] ?? '127.0.0.1';
         $this->port = (int)($_ENV['WEBSOCKET_PORT'] ?? 8080);
         $this->debug = filter_var($_ENV['DEBUG'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $this->pidFile = __DIR__ . '/walkie-talkie.pid';
