@@ -47,7 +47,7 @@ $websocketUrl = $_ENV['WEBSOCKET_URL'] ?? null;
 if (!$websocketUrl) {
     $host = $_ENV['WEBSOCKET_HOST'] ?? 'localhost';
     $port = $_ENV['WEBSOCKET_PORT'] ?? '8080';
-    $websocketUrl = "ws://{$host}:{$port}";
+    $websocketUrl = "wss://{$host}:{$port}";
 }
 
 // Return configuration as JSON
