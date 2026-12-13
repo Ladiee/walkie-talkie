@@ -51,6 +51,7 @@ class WalkieTalkie {
         this.currentPlayingHistoryIndex = -1;
         this.singlePlaybackTimeout = null;
         this.currentAudioSource = null;
+        this.audioSequenceNumber = 0;
     }
 
     async init() {
@@ -372,6 +373,8 @@ class WalkieTalkie {
                     }));
                 }
 
+                if (window.__clock) window.__clock.sync(this.ws); 
+
                 // Join channel after authentication (will be handled in message handler)
                 // this.joinChannel() will be called after authentication confirmation
                 this.emit('connected');
@@ -415,6 +418,10 @@ class WalkieTalkie {
 
     handleWebSocketMessage(data) {
         switch (data.type) {
+            case 'pong':
+                if (window.__clock) window.__clock.onPong(data);
+                break;
+
             case 'authenticated':
                 console.log('Authenticated as:', data.user.username);
                 this.currentUser = data.user;
@@ -674,6 +681,7 @@ class WalkieTalkie {
         if (!this.audioStream || !this.isConnected || this.isRecording) return;
 
         try {
+            this.audioSequenceNumber = 0 // Sequence number resets for each transmission
             // Use simple PCM audio processing
             await this.setupSimplePCMStreaming();
 
@@ -684,7 +692,9 @@ class WalkieTalkie {
             this.ws.send(JSON.stringify({
                 type: 'push_to_talk_start',
                 channel: this.channel,
-                clientId: this.clientId
+                clientId: this.clientId,
+                clk_off: window.__clock ? window.__clock.offset : null,
+                clk_rtt: window.__clock ? window.__clock.rtt : null
             }));
 
             console.log('Started simple PCM audio streaming');
@@ -712,6 +722,8 @@ class WalkieTalkie {
         this.scriptProcessor.onaudioprocess = (event) => {
             if (!this.isRecording) return;
 
+            const tCb = this.nowMs();
+
             const inputBuffer = event.inputBuffer;
             const audioData = inputBuffer.getChannelData(0);
 
@@ -725,7 +737,7 @@ class WalkieTalkie {
             }
 
             // Send directly
-            this.sendSimplePCM(pcm16);
+            this.sendSimplePCM(pcm16, tCb);
         };
 
         // Connect audio nodes - ScriptProcessorNode needs to be connected to destination to work
@@ -739,7 +751,7 @@ class WalkieTalkie {
         this.muteGain.connect(this.audioContext.destination);
     }
 
-    sendSimplePCM(pcm16Data) {
+    sendSimplePCM(pcm16Data, tCb = this.nowMs()) {
         try {
             const uint8Array = new Uint8Array(pcm16Data.buffer);
             const base64Audio = btoa(String.fromCharCode.apply(null, uint8Array));
@@ -750,6 +762,8 @@ class WalkieTalkie {
                 data: base64Audio,
                 format: 'pcm16',
                 sampleRate: this.audioContext.sampleRate,
+                seq: this.audioSequenceNumber++,
+                timestamp: tCb,
                 channels: 1,
                 clientId: this.clientId,
                 excludeSender: true // Hint for server to not echo back
@@ -965,6 +979,8 @@ class WalkieTalkie {
                 data: base64Audio,
                 format: 'pcm16',
                 sampleRate: actualSampleRate,
+                seq: this.audioSequenceNumber++,
+                timestamp: this.nowMs(),
                 channels: 1
             }));
         } catch (error) {
@@ -984,6 +1000,8 @@ class WalkieTalkie {
                     format: 'encoded', // Mark as pre-encoded audio
                     mimeType: audioBlob.type,
                     size: audioBlob.size,
+                    seq: this.audioSequenceNumber++,
+                    timestamp: this.nowMs(),
                     clientId: this.clientId,
                     excludeSender: true
                 }));
@@ -1443,6 +1461,10 @@ class WalkieTalkie {
             historyList.appendChild(messageEl);
         });
     }
+
+    nowMs() {
+    return window.__clock ? window.__clock.now() : Date.now();
+}
 
     formatTimestamp(timestamp) {
         const date = new Date(timestamp);
