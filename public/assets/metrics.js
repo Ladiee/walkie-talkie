@@ -391,6 +391,7 @@
             const header = [
                 'transmissionId', 'clientId', 'channel', 'screenName', 'synthetic',
                 'i', 'seq', 'senderTs', 'arrivalEpoch', 'delayMs',
+                'upMs', 'downMs', 'e2eMs', 'mouthMs',
                 'interarrivalMs', 'jitter', 'bytes', 'outOfOrder'
             ];
             const lines = [header.join(',')];
@@ -543,8 +544,8 @@
                                 seq: typeof data.seq === 'number' ? data.seq : undefined,
                                 timestamp: typeof data.timestamp === 'number' ? data.timestamp : undefined,
                                 bytes,
-                                srvTs: typeof data.srvTs === 'number' ? data.srv_ts : undefined,
-                                upMs: typeof data.upMs === 'number' ? data.up_ms : undefined,
+                                srvTs: typeof data.srv_ts === 'number' ? data.srv_ts : undefined,
+                                upMs: typeof data.up_ms === 'number' ? data.up_ms : undefined,
                                 sampleRate: data.sampleRate,
                                 clientId: data.clientId,
                                 channel: data.channel,

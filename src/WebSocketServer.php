@@ -59,6 +59,9 @@ class WebSocketServer implements MessageComponentInterface
     // Welcome messages
     protected $welcomeMessages = []; // Cached welcome messages by trigger type
 
+    // Saving history habilitated
+    protected bool $historyEnabled = true;
+
     public function __construct(?PluginManager $pluginManager = null)
     {
         $this->clients = new SplObjectStorage;
@@ -97,6 +100,8 @@ class WebSocketServer implements MessageComponentInterface
         } else {
             echo "No trusted proxies configured - X-Forwarded-For will be ignored\n";
         }
+
+        $this->historyEnabled = filter_var($_ENV['HISTORY_ENABLED'] ?? 'true', FILTER_VALIDATE_BOOLEAN);
 
         echo "Message history config: Max {$this->maxMessagesPerChannel} messages, Max age {$this->maxMessageAge} seconds\n";
         echo "PTT lockout: " . ($this->pttLockoutEnabled ? 'enabled' : 'disabled') . "\n";
@@ -812,14 +817,16 @@ class WebSocketServer implements MessageComponentInterface
             }
 
             // Save to database
-            $this->saveMessage(
-                $conn,
-                $transmission['channel'],
-                $transmission['clientId'],
-                $completeAudio,
-                $transmission['sampleRate'],
-                $duration
-            );
+            if ($this->historyEnabled) {
+                $this->saveMessage(
+                    $conn,
+                    $transmission['channel'],
+                    $transmission['clientId'],
+                    $completeAudio,
+                    $transmission['sampleRate'],
+                    $duration
+                );
+            }
 
             // Clean up transmission buffer
             unset($this->activeTransmissions[$transmissionKey]);
@@ -936,7 +943,8 @@ class WebSocketServer implements MessageComponentInterface
 
     private function sendChannelHistory(ConnectionInterface $conn, string $channel)
     {
-        $messages = $this->getChannelHistory($channel);
+        // $messages = $this->getChannelHistory($channel);
+        $messages = $this->historyEnabled ? $this->getChannelHistory($channel) : [];
 
         $conn->send(json_encode([
             'type' => 'history_response',
