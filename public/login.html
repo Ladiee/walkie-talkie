@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Entrar - Walkie Talkie</title>
+    <title>Identificação - Walkie Talkie</title>
     <link rel="stylesheet" href="/assets/style.css">
     <style>
         .auth-container {
             width: 100%;
             max-width: 400px;
-            margin: 40px auto;
+            margin: 60px auto;
             padding: 32px 26px;
             background: var(--bg-device, #111622);
             border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.14));
@@ -23,10 +23,6 @@
             font-size: 1.35rem;
             letter-spacing: 0.06em;
             text-transform: uppercase;
-            margin-bottom: 28px;
-        }
-
-        .auth-section {
             margin-bottom: 24px;
         }
 
@@ -41,7 +37,7 @@
         .auth-section input {
             width: 100%;
             padding: 12px 14px;
-            margin-bottom: 12px;
+            margin-bottom: 14px;
             border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.14));
             border-radius: 10px;
             background: var(--bg-input, #0d121c);
@@ -76,35 +72,6 @@
             box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
         }
 
-        .auth-section button:disabled {
-            background: #334155;
-            color: #64748b;
-            cursor: not-allowed;
-        }
-
-        .divider {
-            text-align: center;
-            margin: 24px 0;
-            color: var(--text-muted, #64748b);
-            font-size: 0.78rem;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            position: relative;
-        }
-
-        .divider::before,
-        .divider::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            width: 40%;
-            height: 1px;
-            background: var(--border-subtle, rgba(148, 163, 184, 0.14));
-        }
-
-        .divider::before { left: 0; }
-        .divider::after { right: 0; }
-
         .error-message {
             color: #f87171;
             padding: 12px;
@@ -121,51 +88,49 @@
         .info-message {
             color: var(--text-muted, #64748b);
             font-size: 0.8rem;
-            margin-top: 8px;
+            margin-top: 10px;
             text-align: center;
         }
-
-        .browser-support-warning {
-            background: rgba(245, 158, 11, 0.1);
-            border: 1px solid rgba(245, 158, 11, 0.35);
-            color: #fbbf24;
-            padding: 12px;
-            margin-bottom: 20px;
-            border-radius: 10px;
-            font-size: 0.85rem;
-            display: none;
-        }
-
-        .browser-support-warning.show { display: block; }
     </style>
 </head>
 <body>
     <div class="auth-container">
-        <h1>🎙️ Walkie Talkie</h1>
-
-        <div id="browserWarning" class="browser-support-warning">
-            ⚠️ Seu navegador pode não suportar chaves de acesso (passkeys). Use um navegador moderno como Chrome, Safari ou Edge.
-        </div>
+        <h1>📻 Walkie Talkie</h1>
 
         <div id="errorMessage" class="error-message"></div>
 
-        <div class="auth-section">
-            <h2>Criar Conta</h2>
-            <input type="text" id="registerUsername" placeholder="Escolha um nome de exibição" maxlength="20" autocomplete="username webauthn">
-            <button id="registerBtn">Cadastrar com Passkey</button>
-            <p class="info-message">Use biometria ou chave de segurança para criar sua conta</p>
-        </div>
-
-        <div class="divider">OU</div>
-
-        <div class="auth-section">
-            <h2>Entrar</h2>
-            <input type="text" id="loginUsername" placeholder="Nome de exibição" autocomplete="username webauthn">
-            <button id="loginBtn">Entrar com Passkey</button>
-            <p class="info-message">Use sua chave de acesso existente para entrar</p>
-        </div>
+        <form id="simpleLoginForm" class="auth-section">
+            <h2>Identificação</h2>
+            <input type="text" id="loginUsername" placeholder="Digite seu nome (ex: Joao_Silva)" maxlength="20" required autocomplete="off" autofocus>
+            <button type="submit" id="loginBtn">Entrar no Rádio</button>
+            <p class="info-message">Use de 2 a 20 caracteres (letras, números, _ ou -)</p>
+        </form>
     </div>
 
-    <script src="/assets/auth.js"></script>
+    <script>
+        // Preenche com o nome atual caso o usuário esteja apenas trocando de nome
+        const currentName = sessionStorage.getItem('anonymous_screen_name') || localStorage.getItem('walkie_username');
+        if (currentName) {
+            document.getElementById('loginUsername').value = currentName;
+        }
+
+        document.getElementById('simpleLoginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const errorDiv = document.getElementById('errorMessage');
+            const username = document.getElementById('loginUsername').value.trim();
+            const pattern = /^[a-zA-Z0-9_-]{2,20}$/;
+
+            if (!pattern.test(username)) {
+                errorDiv.textContent = 'Nome inválido. Use de 2 a 20 caracteres (apenas letras, números, _ ou - sem espaços).';
+                errorDiv.classList.add('show');
+                return;
+            }
+
+            errorDiv.classList.remove('show');
+            sessionStorage.setItem('anonymous_screen_name', username);
+            localStorage.setItem('walkie_username', username);
+            window.location.href = '/';
+        });
+    </script>
 </body>
 </html>

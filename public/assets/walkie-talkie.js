@@ -93,59 +93,31 @@ class WalkieTalkie {
     }
 
     async checkAuthentication() {
-        // Check for existing access token
-        this.accessToken = localStorage.getItem('access_token');
+        // Limpa qualquer token antigo de passkey
+        localStorage.removeItem('access_token');
+        this.accessToken = null;
 
-        if (this.accessToken) {
-            // Validate and get user info
-            try {
-                const response = await fetch('/auth/user-info.php', {
-                    headers: {
-                        'Authorization': `Bearer ${this.accessToken}`
-                    }
-                });
+        // Verifica se já existe um nome guardado na sessão ou no navegador
+        const storedScreenName = sessionStorage.getItem('anonymous_screen_name') || localStorage.getItem('walkie_username');
 
-                const result = await response.json();
-                if (result.success) {
-                    this.currentUser = result.user;
-                    this.screenName = result.user.username;
-                    this.showAuthenticatedUI();
-                    this.scheduleTokenRefresh();
-                    console.log('Authenticated as:', this.screenName);
-                } else {
-                    // Token invalid, clear it
-                    localStorage.removeItem('access_token');
-                    this.accessToken = null;
-                }
-            } catch (error) {
-                console.error('Failed to validate token:', error);
-                localStorage.removeItem('access_token');
-                this.accessToken = null;
-            }
-        }
-
-        // Check if anonymous mode allowed
-        if (!this.accessToken && !this.config.anonymousModeEnabled) {
-            // Redirect to login
-            window.location.href = '/login.html';
+        if (storedScreenName) {
+            this.screenName = storedScreenName;
+            this.isAnonymous = true;
+            sessionStorage.setItem('anonymous_screen_name', storedScreenName);
+            this.showAnonymousUI();
             return;
         }
 
-        if (!this.accessToken && this.config.anonymousModeEnabled) {
-            // Check if we already have a screen name from this session
-            const storedScreenName = sessionStorage.getItem('anonymous_screen_name');
-            if (storedScreenName) {
-                this.screenName = storedScreenName;
-                this.isAnonymous = true;
-                console.log('Restored anonymous user:', this.screenName);
-            } else {
-                // Prompt for screen name only if new session
-                this.promptForScreenName();
-            }
-
-            // Show login/register link for anonymous users if registration is enabled
-            this.showAnonymousUI();
+        // No modo embed (iframe), gera um nome automático para não redirecionar
+        if (this.embedMode) {
+            this.screenName = this.generateRandomScreenName();
+            this.isAnonymous = true;
+            sessionStorage.setItem('anonymous_screen_name', this.screenName);
+            return;
         }
+
+        // Se ainda não informou o nome, redireciona para a tela de identificação
+        window.location.href = '/login.html';
     }
 
     promptForScreenName() {
@@ -1198,13 +1170,13 @@ class WalkieTalkie {
         if (statusText) {
             switch (status) {
                 case 'connected':
-                    statusText.textContent = 'Connected';
+                    statusText.textContent = 'Conectado';
                     break;
                 case 'disconnected':
-                    statusText.textContent = 'Disconnected';
+                    statusText.textContent = 'Desconectado';
                     break;
                 case 'error':
-                    statusText.textContent = 'Connection Error';
+                    statusText.textContent = 'Erro de Conexão';
                     break;
             }
         }
@@ -1272,11 +1244,22 @@ class WalkieTalkie {
         if (speaking) {
             this.speakingIndicator.classList.add('active');
             if (screenName) {
-                this.speakingIndicator.textContent = `${screenName} is speaking...`;
+                this.speakingIndicator.textContent = `${screenName} está falando...`;
             }
         } else {
             this.speakingIndicator.classList.remove('active');
             this.speakingIndicator.textContent = '';
+        }
+    }
+
+    updateParticipantsCount() {
+        if (!this.participantsCount) return;
+
+        if (this.embedMode) {
+            this.participantsCount.textContent = this.participants;
+        } else {
+            const label = this.participants === 1 ? 'participante' : 'participantes';
+            this.participantsCount.textContent = `${this.participants} ${label}`;
         }
     }
 
@@ -1698,7 +1681,6 @@ class WalkieTalkie {
     }
 
     showAnonymousUI() {
-        // Add user menu to header for anonymous users
         const header = document.querySelector('.header');
         if (!header) return;
 
@@ -1710,16 +1692,11 @@ class WalkieTalkie {
             header.appendChild(userMenu);
         }
 
-        // Build menu HTML based on whether registration is enabled
-        let menuHTML = `<span class="user-menu-username">👤 ${this.screenName || 'Anonymous'}</span>`;
+        userMenu.innerHTML = `
+            <span class="user-menu-username">👤 ${this.escapeHtml(this.screenName || 'Operador')}</span>
+            <button onclick="window.location.href='/login.html'" class="user-menu-btn user-menu-btn-primary">Trocar Nome</button>
+        `;
 
-        if (this.config.registrationEnabled) {
-            menuHTML += `<button onclick="window.location.href='/login.html'" class="user-menu-btn user-menu-btn-primary">Register / Login</button>`;
-        }
-
-        userMenu.innerHTML = menuHTML;
-
-        // Hide the old auth-link if it exists
         const authLink = document.getElementById('auth-link');
         if (authLink) {
             authLink.style.display = 'none';
