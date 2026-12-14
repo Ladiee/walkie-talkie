@@ -404,6 +404,10 @@ class WalkieTalkie {
         switch (data.type) {
             case 'pong':
                 if (window.__clock) window.__clock.onPong(data);
+                if (data.t0) {
+                    const rtt = Math.max(1, Math.round(performance.now() - data.t0));
+                    this.updatePingUI(rtt);
+                }
                 break;
 
             case 'authenticated':
@@ -541,13 +545,6 @@ class WalkieTalkie {
 
             case 'history_response':
                 this.handleHistoryResponse(data.messages);
-                break;
-            
-            case 'pong':
-                if (data.t0) {
-                    const rtt = Math.max(1, Math.round(performance.now() - data.t0));
-                    this.updatePingUI(rtt);
-                }
                 break;
 
             case 'error':
@@ -1297,16 +1294,6 @@ class WalkieTalkie {
         } else {
             const label = this.participants === 1 ? 'participante' : 'participantes';
             this.participantsCount.textContent = `${this.participants} ${label}`;
-        }
-    }
-
-    updateParticipantsCount() {
-        if (!this.participantsCount) return;
-
-        if (this.embedMode) {
-            this.participantsCount.textContent = this.participants;
-        } else {
-            this.participantsCount.textContent = `${this.participants} participants`;
         }
     }
 
