@@ -52,6 +52,10 @@ class WalkieTalkie {
         this.singlePlaybackTimeout = null;
         this.currentAudioSource = null;
         this.audioSequenceNumber = 0;
+
+        const qs = new URLSearchParams(window.location.search);
+        this.playoutConfig = options.playout ?? qs.get('jitter') ?? '0';  // '0' | '40' | '80' | '120' | 'adaptive'
+        this.playout = null;
     }
 
     async init() {
@@ -522,7 +526,7 @@ class WalkieTalkie {
                 if (data.format === 'encoded') {
                     this.playEncodedAudio(data.data, data.mimeType || 'audio/webm');
                 } else if (data.format === 'pcm16') {
-                    this.playPCMAudio(data.data, data.sampleRate || 44100, data.channels || 1);
+                    this.playLivePCM(data);
                 } else {
                     this.playEncodedAudio(data.data, data.mimeType || 'audio/webm');
                 }
@@ -1771,6 +1775,68 @@ class WalkieTalkie {
 
         // Reload page
         window.location.href = '/';
+    }
+
+    getAudioContext() {
+    if (!this.audioContext) {
+        this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (this.audioContext.state === 'suspended') this.audioContext.resume();
+    return this.audioContext;
+    }
+
+    getPlayout() {
+        if (!this.playout) {
+            this.playout = new PlayoutScheduler({
+                getContext: () => this.getAudioContext(),
+                output: (buf, when) => this.playBuffer(buf, when),
+            });
+            this.playout.configure(this.playoutConfig);
+            window.__playout = this.playout;
+        }
+        return this.playout;
+    }
+
+    playBuffer(audioBuffer, when) {
+        const ctx = this.getAudioContext();
+        const src = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        const vol = document.getElementById('volume');
+        gain.gain.value = vol ? vol.value / 100 : 1;
+        src.buffer = audioBuffer;
+        src.connect(gain); gain.connect(ctx.destination);
+        if (when === undefined) src.start(); else src.start(when);
+        this.currentAudioSource = src;
+        src.onended = () => { if (this.currentAudioSource === src) this.currentAudioSource = null; };
+        return src;
+    }
+
+    pcm16ToAudioBuffer(base64Data, sampleRate) {
+    const ctx = this.getAudioContext();
+    const bin = atob(base64Data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+
+    const pcm16 = new Int16Array(bytes.buffer);
+    const buffer = ctx.createBuffer(1, pcm16.length, sampleRate || 44100);
+    const ch = buffer.getChannelData(0);
+    for (let i = 0; i < pcm16.length; i++) ch[i] = pcm16[i] / 32768.0;
+    return buffer;
+    }
+
+    playLivePCM(data) {
+        try {
+            if (!data.data) return;
+            const buffer = this.pcm16ToAudioBuffer(data.data, data.sampleRate);
+            this.getPlayout().push({
+                seq: data.seq,
+                clientId: data.clientId,
+                channel: data.channel,
+                buffer,
+            });
+        } catch (e) {
+            console.error('Failed to play live PCM:', e);
+        }
     }
 }
 

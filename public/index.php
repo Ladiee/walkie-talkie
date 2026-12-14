@@ -127,6 +127,7 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
     </div>
 
     <script src="assets/clock-sync.js"></script>
+    <script src="assets/playout.js"></script>
     <script src="assets/walkie-talkie.js?v=<?php echo time(); ?>"></script>
     <script src="assets/metrics.js"></script>
     <script>
