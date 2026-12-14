@@ -16,6 +16,10 @@ class WalkieTalkie {
         this.isConnected = false;
         this.participants = 0;
 
+        // Ping / Latency tracking
+        this.pingInterval = null;
+        this.currentPing = null;
+
         // Authentication
         this.accessToken = null;
         this.currentUser = null;
@@ -223,6 +227,8 @@ class WalkieTalkie {
     setupUI() {
         this.pttButton = document.getElementById('ptt-button');
         this.connectionStatus = document.getElementById('connection-status');
+        this.pingIndicator = document.getElementById('ping-indicator');
+        this.pingValue = document.getElementById('ping-value');
         this.speakingIndicator = document.getElementById('speaking-indicator');
         this.participantsCount = document.getElementById('participants-count');
         this.volumeControl = document.getElementById('volume');
@@ -335,6 +341,7 @@ class WalkieTalkie {
                 console.log('WebSocket connected');
                 this.isConnected = true;
                 this.updateConnectionStatus('connected');
+                this.startPingMonitor();
 
                 // Send authentication or screen name
                 if (this.accessToken) {
@@ -379,6 +386,7 @@ class WalkieTalkie {
                 console.log('WebSocket disconnected');
                 this.isConnected = false;
                 this.updateConnectionStatus('disconnected');
+                this.stopPingMonitor();
                 setTimeout(() => this.connectWebSocket(), 3000);
             };
 
@@ -533,6 +541,13 @@ class WalkieTalkie {
 
             case 'history_response':
                 this.handleHistoryResponse(data.messages);
+                break;
+            
+            case 'pong':
+                if (data.t0) {
+                    const rtt = Math.max(1, Math.round(performance.now() - data.t0));
+                    this.updatePingUI(rtt);
+                }
                 break;
 
             case 'error':
@@ -1752,6 +1767,51 @@ class WalkieTalkie {
 
         // Reload page
         window.location.href = '/';
+    }
+    
+    startPingMonitor() {
+        this.stopPingMonitor();
+
+        const sendPing = () => {
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                this.ws.send(JSON.stringify({
+                    type: 'ping',
+                    t0: performance.now()
+                }));
+            }
+        };
+
+        // Mede imediatamente ao conectar e repete a cada 2 segundos
+        sendPing();
+        this.pingInterval = setInterval(sendPing, 2000);
+    }
+
+    stopPingMonitor() {
+        if (this.pingInterval) {
+            clearInterval(this.pingInterval);
+            this.pingInterval = null;
+        }
+        this.currentPing = null;
+        if (this.pingIndicator && this.pingValue) {
+            this.pingIndicator.className = 'ping-indicator offline';
+            this.pingValue.textContent = '-- ms';
+        }
+    }
+
+    updatePingUI(pingMs) {
+        this.currentPing = pingMs;
+        if (!this.pingIndicator || !this.pingValue) return;
+
+        this.pingValue.textContent = `${pingMs} ms`;
+
+        let qualityClass = 'good';
+        if (pingMs > 250) {
+            qualityClass = 'bad';
+        } else if (pingMs >= 100) {
+            qualityClass = 'medium';
+        }
+
+        this.pingIndicator.className = `ping-indicator ${qualityClass}`;
     }
 
     getAudioContext() {

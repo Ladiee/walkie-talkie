@@ -866,3 +866,76 @@ input[type="range"]:focus-visible {
         height: 128px;
     }
 }
+
+/* Linha de Status + Ping Estilo Discord */
+.status-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.ping-indicator {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 25px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #94a3b8;
+    transition: all 0.3s ease;
+}
+
+.ping-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 2.5px;
+    height: 13px;
+}
+
+.ping-bars .bar {
+    width: 3.5px;
+    border-radius: 1.5px;
+    background: rgba(148, 163, 184, 0.25);
+    transition: background-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.ping-bars .bar-1 { height: 5px; }
+.ping-bars .bar-2 { height: 9px; }
+.ping-bars .bar-3 { height: 13px; }
+
+/* Qualidade Boa (< 100ms) - 3 barras verdes */
+.ping-indicator.good {
+    color: #10b981;
+    border-color: rgba(16, 185, 129, 0.35);
+}
+.ping-indicator.good .bar {
+    background: #10b981;
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
+}
+
+/* Qualidade Média (100ms a 250ms) - 2 barras âmbar */
+.ping-indicator.medium {
+    color: #f59e0b;
+    border-color: rgba(245, 158, 11, 0.35);
+}
+.ping-indicator.medium .bar-1,
+.ping-indicator.medium .bar-2 {
+    background: #f59e0b;
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.5);
+}
+
+/* Qualidade Ruim (> 250ms) - 1 barra vermelha */
+.ping-indicator.bad {
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+}
+.ping-indicator.bad .bar-1 {
+    background: #ef4444;
+    box-shadow: 0 0 6px rgba(239, 68, 68, 0.5);
+}

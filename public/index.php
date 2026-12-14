@@ -72,9 +72,20 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
             </div>
 
             <div class="status-panel">
-                <div id="connection-status" class="status disconnected">
-                    <span class="status-dot"></span>
-                    <span class="status-text">Desconectado</span>
+                <div class="status-row">
+                    <div id="connection-status" class="status disconnected">
+                        <span class="status-dot"></span>
+                        <span class="status-text">Desconectado</span>
+                    </div>
+
+                    <div id="ping-indicator" class="ping-indicator offline" title="Latência da conexão">
+                        <div class="ping-bars">
+                            <span class="bar bar-1"></span>
+                            <span class="bar bar-2"></span>
+                            <span class="bar bar-3"></span>
+                        </div>
+                        <span id="ping-value" class="ping-value">-- ms</span>
+                    </div>
                 </div>
 
                 <div id="speaking-indicator" class="speaking-indicator">
