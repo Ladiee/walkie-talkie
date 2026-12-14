@@ -51,6 +51,11 @@ class WalkieTalkie {
         this.currentPlayingHistoryIndex = -1;
         this.singlePlaybackTimeout = null;
         this.currentAudioSource = null;
+        this.audioSequenceNumber = 0;
+
+        const qs = new URLSearchParams(window.location.search);
+        this.playoutConfig = options.playout ?? qs.get('jitter') ?? '0';  // '0' | '40' | '80' | '120' | 'adaptive'
+        this.playout = null;
     }
 
     async init() {
@@ -344,6 +349,8 @@ class WalkieTalkie {
                     }));
                 }
 
+                if (window.__clock) window.__clock.sync(this.ws); 
+
                 // Join channel after authentication (will be handled in message handler)
                 // this.joinChannel() will be called after authentication confirmation
                 this.emit('connected');
@@ -387,6 +394,10 @@ class WalkieTalkie {
 
     handleWebSocketMessage(data) {
         switch (data.type) {
+            case 'pong':
+                if (window.__clock) window.__clock.onPong(data);
+                break;
+
             case 'authenticated':
                 console.log('Authenticated as:', data.user.username);
                 this.currentUser = data.user;
@@ -487,7 +498,7 @@ class WalkieTalkie {
                 if (data.format === 'encoded') {
                     this.playEncodedAudio(data.data, data.mimeType || 'audio/webm');
                 } else if (data.format === 'pcm16') {
-                    this.playPCMAudio(data.data, data.sampleRate || 44100, data.channels || 1);
+                    this.playLivePCM(data);
                 } else {
                     this.playEncodedAudio(data.data, data.mimeType || 'audio/webm');
                 }
@@ -646,6 +657,7 @@ class WalkieTalkie {
         if (!this.audioStream || !this.isConnected || this.isRecording) return;
 
         try {
+            this.audioSequenceNumber = 0 // Sequence number resets for each transmission
             // Use simple PCM audio processing
             await this.setupSimplePCMStreaming();
 
@@ -656,7 +668,9 @@ class WalkieTalkie {
             this.ws.send(JSON.stringify({
                 type: 'push_to_talk_start',
                 channel: this.channel,
-                clientId: this.clientId
+                clientId: this.clientId,
+                clk_off: window.__clock ? window.__clock.offset : null,
+                clk_rtt: window.__clock ? window.__clock.rtt : null
             }));
 
             console.log('Started simple PCM audio streaming');
@@ -684,6 +698,8 @@ class WalkieTalkie {
         this.scriptProcessor.onaudioprocess = (event) => {
             if (!this.isRecording) return;
 
+            const tCb = this.nowMs();
+
             const inputBuffer = event.inputBuffer;
             const audioData = inputBuffer.getChannelData(0);
 
@@ -697,7 +713,7 @@ class WalkieTalkie {
             }
 
             // Send directly
-            this.sendSimplePCM(pcm16);
+            this.sendSimplePCM(pcm16, tCb);
         };
 
         // Connect audio nodes - ScriptProcessorNode needs to be connected to destination to work
@@ -711,7 +727,7 @@ class WalkieTalkie {
         this.muteGain.connect(this.audioContext.destination);
     }
 
-    sendSimplePCM(pcm16Data) {
+    sendSimplePCM(pcm16Data, tCb = this.nowMs()) {
         try {
             const uint8Array = new Uint8Array(pcm16Data.buffer);
             const base64Audio = btoa(String.fromCharCode.apply(null, uint8Array));
@@ -722,6 +738,8 @@ class WalkieTalkie {
                 data: base64Audio,
                 format: 'pcm16',
                 sampleRate: this.audioContext.sampleRate,
+                seq: this.audioSequenceNumber++,
+                timestamp: tCb,
                 channels: 1,
                 clientId: this.clientId,
                 excludeSender: true // Hint for server to not echo back
@@ -937,6 +955,8 @@ class WalkieTalkie {
                 data: base64Audio,
                 format: 'pcm16',
                 sampleRate: actualSampleRate,
+                seq: this.audioSequenceNumber++,
+                timestamp: this.nowMs(),
                 channels: 1
             }));
         } catch (error) {
@@ -956,6 +976,8 @@ class WalkieTalkie {
                     format: 'encoded', // Mark as pre-encoded audio
                     mimeType: audioBlob.type,
                     size: audioBlob.size,
+                    seq: this.audioSequenceNumber++,
+                    timestamp: this.nowMs(),
                     clientId: this.clientId,
                     excludeSender: true
                 }));
@@ -1427,6 +1449,10 @@ class WalkieTalkie {
         });
     }
 
+    nowMs() {
+    return window.__clock ? window.__clock.now() : Date.now();
+}
+
     formatTimestamp(timestamp) {
         const date = new Date(timestamp);
         const now = new Date();
@@ -1726,6 +1752,68 @@ class WalkieTalkie {
 
         // Reload page
         window.location.href = '/';
+    }
+
+    getAudioContext() {
+    if (!this.audioContext) {
+        this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (this.audioContext.state === 'suspended') this.audioContext.resume();
+    return this.audioContext;
+    }
+
+    getPlayout() {
+        if (!this.playout) {
+            this.playout = new PlayoutScheduler({
+                getContext: () => this.getAudioContext(),
+                output: (buf, when) => this.playBuffer(buf, when),
+            });
+            this.playout.configure(this.playoutConfig);
+            window.__playout = this.playout;
+        }
+        return this.playout;
+    }
+
+    playBuffer(audioBuffer, when) {
+        const ctx = this.getAudioContext();
+        const src = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        const vol = document.getElementById('volume');
+        gain.gain.value = vol ? vol.value / 100 : 1;
+        src.buffer = audioBuffer;
+        src.connect(gain); gain.connect(ctx.destination);
+        if (when === undefined) src.start(); else src.start(when);
+        this.currentAudioSource = src;
+        src.onended = () => { if (this.currentAudioSource === src) this.currentAudioSource = null; };
+        return src;
+    }
+
+    pcm16ToAudioBuffer(base64Data, sampleRate) {
+    const ctx = this.getAudioContext();
+    const bin = atob(base64Data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+
+    const pcm16 = new Int16Array(bytes.buffer);
+    const buffer = ctx.createBuffer(1, pcm16.length, sampleRate || 44100);
+    const ch = buffer.getChannelData(0);
+    for (let i = 0; i < pcm16.length; i++) ch[i] = pcm16[i] / 32768.0;
+    return buffer;
+    }
+
+    playLivePCM(data) {
+        try {
+            if (!data.data) return;
+            const buffer = this.pcm16ToAudioBuffer(data.data, data.sampleRate);
+            this.getPlayout().push({
+                seq: data.seq,
+                clientId: data.clientId,
+                channel: data.channel,
+                buffer,
+            });
+        } catch (e) {
+            console.error('Failed to play live PCM:', e);
+        }
     }
 }
 

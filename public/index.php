@@ -127,7 +127,10 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
         </footer>
     </div>
 
+    <script src="assets/clock-sync.js"></script>
+    <script src="assets/playout.js"></script>
     <script src="assets/walkie-talkie.js?v=<?php echo time(); ?>"></script>
+    <script src="assets/metrics.js"></script>
     <script>
         let deferredPrompt;
         let installButton;
@@ -256,6 +259,8 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
             channel: initialChannel,
             configUrl: 'config.php'
         });
+
+        __metrics.hook(window.walkieTalkie);
 
         walkieTalkie.init();
 

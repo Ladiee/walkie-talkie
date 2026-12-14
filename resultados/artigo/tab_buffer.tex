@@ -1,0 +1,34 @@
+\begin{table*}[htbp]
+\centering
+\footnotesize
+\caption{Perda efetiva (\%) e atraso boca-ouvido médio (ms) por modo de buffer (40, 80 e 120~ms de atraso-alvo; adaptativo). Perda efetiva $=(\text{underruns}+\text{descartes}+\text{fora de ordem}+\text{sobreposições})/\text{blocos}$. $^{\dagger}$Instável; $^{\ddagger}$sobrecarga (a perda efetiva conta eventos, não a duração do silêncio).}
+\label{tab:buffer}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+Cenário & \multicolumn{2}{c}{Sem} & \multicolumn{2}{c}{40} & \multicolumn{2}{c}{80} & \multicolumn{2}{c}{120} & \multicolumn{2}{c}{Adapt.} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+ & perda & atraso & perda & atraso & perda & atraso & perda & atraso & perda & atraso \\
+\midrule
+C0 & 0{,}0 & 87 & 0{,}0 & 127 & 0{,}0 & 165 & 0{,}0 & 206 & 0{,}0 & 113 \\
+\midrule
+C1-d50 & 14{,}0 & 235 & 1{,}1 & 289 & 0{,}0 & 287 & 0{,}0 & 327 & 0{,}2 & 317 \\
+C1-d100 & 62{,}9 & 357 & 1{,}5 & 425 & 0{,}5 & 462 & 0{,}5 & 501 & 0{,}6 & 534 \\
+C1-d200 & 35{,}4 & 589 & 6{,}7 & 648 & 5{,}5 & 679 & 5{,}4 & 719 & 5{,}5 & 714 \\
+\midrule
+C2-j10 & 34{,}3 & 242 & 1{,}8 & 313 & 0{,}8 & 337 & 0{,}0 & 327 & 0{,}3 & 323 \\
+C2-j30 & 47{,}3 & 254 & 1{,}6 & 328 & 1{,}3 & 344 & 0{,}0 & 355 & 0{,}4 & 357 \\
+C2-j50$^{\dagger}$ & 67{,}3 & 649 & 14{,}7 & 490 & 3{,}8 & 388 & 9{,}8 & 725 & 8{,}4 & 1271 \\
+\midrule
+C3-l1 & 0{,}6 & 87 & 0{,}3 & 142 & 0{,}2 & 178 & 0{,}0 & 206 & 1{,}0 & 138 \\
+C3-l3 & 6{,}6 & 92 & 4{,}6 & 191 & 3{,}0 & 216 & 3{,}5 & 252 & 3{,}2 & 206 \\
+C3-l5 & 20{,}8 & 111 & 8{,}2 & 213 & 8{,}8 & 232 & 6{,}6 & 281 & 7{,}1 & 274 \\
+\midrule
+C4-r2000 & 0{,}0 & 152 & 0{,}0 & 190 & 0{,}0 & 231 & 0{,}0 & 270 & 0{,}1 & 179 \\
+C4-r1200 & 0{,}0 & 197 & 0{,}0 & 236 & 0{,}0 & 275 & 0{,}0 & 318 & 0{,}1 & 222 \\
+\midrule
+C4-r512$^{\ddagger}$ & 97{,}4 & 5970 & 86{,}0 & 6016 & 79{,}8 & 5987 & 52{,}0 & 5928 & 35{,}9 & 6054 \\
+C5-mobile$^{\ddagger}$ & 95{,}7 & 9266 & 89{,}0 & 10036 & 68{,}6 & 7199 & 45{,}4 & 6054 & 37{,}8 & 7946 \\
+\bottomrule
+\end{tabular}}
+\end{table*}

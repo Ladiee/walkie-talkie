@@ -90,13 +90,17 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
         </div>
     </div>
 
+    <script src="assets/clock-sync.js"></script>
+    <script src="assets/playout.js"></script>
     <script src="assets/walkie-talkie.js"></script>
+    <script src="assets/metrics.js"></script>
     <script>
         const app = new WalkieTalkie({
             channel: '<?php echo htmlspecialchars($channel); ?>',
             embedMode: true,
             configUrl: 'config.php'
         });
+        __metrics.hook(app);
 
         app.init();
 

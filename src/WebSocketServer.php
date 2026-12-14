@@ -42,6 +42,7 @@ class WebSocketServer implements MessageComponentInterface
     protected $activeTransmitters; // Track which connection is transmitting on each channel
     protected $trustedProxies = []; // List of trusted proxy IP addresses
     protected $pluginManager; // Plugin manager instance
+    protected ?MetricsLogger $mx = null;
 
     // Message history configuration
     protected $maxMessagesPerChannel = 10; // Maximum number of messages to keep per channel
@@ -58,6 +59,9 @@ class WebSocketServer implements MessageComponentInterface
     // Welcome messages
     protected $welcomeMessages = []; // Cached welcome messages by trigger type
 
+    // Saving history habilitated
+    protected bool $historyEnabled = true;
+
     public function __construct(?PluginManager $pluginManager = null)
     {
         $this->clients = new SplObjectStorage;
@@ -66,6 +70,7 @@ class WebSocketServer implements MessageComponentInterface
         $this->activeTransmitters = []; // Map: channelId => connectionResourceId
         $this->pluginManager = $pluginManager;
         $this->loadConfiguration();
+        $this->mx = new MetricsLogger();
         $this->initDatabase();
         $this->loadWelcomeMessages();
     }
@@ -95,6 +100,8 @@ class WebSocketServer implements MessageComponentInterface
         } else {
             echo "No trusted proxies configured - X-Forwarded-For will be ignored\n";
         }
+
+        $this->historyEnabled = filter_var($_ENV['HISTORY_ENABLED'] ?? 'true', FILTER_VALIDATE_BOOLEAN);
 
         echo "Message history config: Max {$this->maxMessagesPerChannel} messages, Max age {$this->maxMessageAge} seconds\n";
         echo "PTT lockout: " . ($this->pttLockoutEnabled ? 'enabled' : 'disabled') . "\n";
@@ -368,6 +375,7 @@ class WebSocketServer implements MessageComponentInterface
 
     public function onMessage(ConnectionInterface $from, $msg)
     {
+        $t = $this->mx->begin();
         $data = json_decode($msg, true);
 
         if (!$data) return;
@@ -399,16 +407,30 @@ class WebSocketServer implements MessageComponentInterface
                 $this->leaveChannel($from, $data['channel'] ?? '1');
                 break;
 
+            case 'ping':
+                $from->send(json_encode([
+                    'type' => 'pong', 
+                    'id' => $data['id'] ?? null,
+                    't0' => $data['t0'] ?? null, 
+                    't1' => $t['ms'], 
+                    't2' => microtime(true) * 1000]));
+                break;
+
+            case 'metrics_tag':      // só em ambiente de teste
+                $this->mx->tag($data['scenario'] ?? null, $data['run_id'] ?? null);
+                break;
+
             case 'audio_data':
-                $this->broadcastAudio($from, $data);
+                $this->broadcastAudio($from, $data, $t, strlen($msg));
                 break;
 
             case 'push_to_talk_start':
-                $this->handlePushToTalkStart($from, $data['channel'] ?? '1');
+                $this->handlePushToTalkStart($from, $data['channel'] ?? '1', $data['clientId'] ?? null, $data);
                 break;
 
             case 'push_to_talk_end':
-                $this->handlePushToTalkEnd($from, $data['channel'] ?? '1');
+                $this->handlePushToTalkEnd($from, $data['channel'] ?? '1', $data['clientId'] ?? null);
+                $this->mx->pttEnd($from->resourceId, $data['channel'] ?? '1', $t);
                 break;
 
             case 'history_request':
@@ -428,6 +450,8 @@ class WebSocketServer implements MessageComponentInterface
 
     public function onClose(ConnectionInterface $conn)
     {
+        $this->mx->drop($conn->resourceId);
+
         // Get identity before cleanup for logging
         $identity = $this->getConnectionIdentity($conn);
 
@@ -607,19 +631,31 @@ class WebSocketServer implements MessageComponentInterface
         }
     }
 
-    private function broadcastAudio(ConnectionInterface $sender, array $data)
+    private function broadcastAudio(ConnectionInterface $sender, array $data, array $t, int $frameBytes)
     {
         $channel = $data['channel'] ?? '1';
 
         if (!isset($this->channels[$channel])) return;
 
+        $info = $this->mx->arrive($t, $sender->resourceId, $channel, $data, $frameBytes);
+
+        $n = 0;
         foreach ($this->channels[$channel] as $client) {
             if ($client !== $sender) {
                 $message = [
                     'type' => 'audio_data',
                     'data' => $data['data'],
-                    'channel' => $channel
+                    'channel' => $channel,
+                    'clientId'  => $data['clientId']  ?? ('res_' . $sender->resourceId),
+                    'seq'       => $data['seq']       ?? null,
+                    'timestamp' => $data['timestamp'] ?? null,
+                    'screen_name' => $this->getConnectionIdentity($sender)['screen_name'] ?? null
                 ];
+
+                if ($info) { 
+                    $message['srv_ts'] = $info['srv_ts']; 
+                    $message['up_ms'] = $info['up_ms']; 
+                }
 
                 // Pass through format information
                 if (isset($data['format'])) {
@@ -631,8 +667,12 @@ class WebSocketServer implements MessageComponentInterface
                 }
 
                 $client->send(json_encode($message));
+
+                $n++;
             }
         }
+
+        $this->mx->sent($info, $t, $n);
 
         // Buffer audio chunks for complete transmission recording
         if (isset($data['format']) && $data['format'] === 'pcm16') {
@@ -640,7 +680,7 @@ class WebSocketServer implements MessageComponentInterface
 
             if (!isset($this->activeTransmissions[$transmissionKey])) {
                 $this->activeTransmissions[$transmissionKey] = [
-                    'clientId' => $data['clientId'] ?? 'unknown',
+                    'clientId' => $data['clientId'] ?? ('res_' . $sender->resourceId),
                     'channel' => $channel,
                     'sampleRate' => $data['sampleRate'] ?? 44100,
                     'chunks' => [],
@@ -652,7 +692,7 @@ class WebSocketServer implements MessageComponentInterface
         }
     }
 
-    private function handlePushToTalkStart(ConnectionInterface $conn, string $channel)
+    private function handlePushToTalkStart(ConnectionInterface $conn, string $channel, ?string $clientId = null, array $data = [])
     {
         $identity = $this->getConnectionIdentity($conn);
         $clientIp = $this->getClientIp($conn);
@@ -689,6 +729,7 @@ class WebSocketServer implements MessageComponentInterface
         }
 
         $screenName = $identity ? $identity['screen_name'] : 'unknown';
+        $this->mx->pttStart($conn->resourceId, $channel, $clientId, $identity['screen_name'] ?? null, $data, $this->mx->begin());
         echo "[TALK START] Channel {$channel} - {$screenName} (Client {$conn->resourceId}) from {$clientIp}\n";
 
         $message = [
@@ -701,9 +742,17 @@ class WebSocketServer implements MessageComponentInterface
         }
 
         $this->broadcastToChannel($channel, $message, $conn);
+
+        $this->broadcastToChannel($channel, [
+            'type'        => 'push_to_talk_start',
+            'channel'     => $channel,
+            'clientId'    => $clientId ?? ('res_' . $conn->resourceId),
+            'screen_name' => $identity['screen_name'] ?? null,
+            'timestamp'   => round(microtime(true) * 1000)
+        ], $conn);
     }
 
-    private function handlePushToTalkEnd(ConnectionInterface $conn, string $channel)
+    private function handlePushToTalkEnd(ConnectionInterface $conn, string $channel, ?string $clientId = null)
     {
         $identity = $this->getConnectionIdentity($conn);
 
@@ -722,6 +771,14 @@ class WebSocketServer implements MessageComponentInterface
         }
 
         $this->broadcastToChannel($channel, $message, $conn);
+
+        $this->broadcastToChannel($channel, [
+            'type'        => 'push_to_talk_end',
+            'channel'     => $channel,
+            'clientId'    => $clientId ?? ('res_' . $conn->resourceId),
+            'screen_name' => $identity['screen_name'] ?? null,
+            'timestamp'   => round(microtime(true) * 1000)
+        ], $conn);
 
         // Save complete transmission to database
         $transmissionKey = $conn->resourceId . '_' . $channel;
@@ -760,14 +817,16 @@ class WebSocketServer implements MessageComponentInterface
             }
 
             // Save to database
-            $this->saveMessage(
-                $conn,
-                $transmission['channel'],
-                $transmission['clientId'],
-                $completeAudio,
-                $transmission['sampleRate'],
-                $duration
-            );
+            if ($this->historyEnabled) {
+                $this->saveMessage(
+                    $conn,
+                    $transmission['channel'],
+                    $transmission['clientId'],
+                    $completeAudio,
+                    $transmission['sampleRate'],
+                    $duration
+                );
+            }
 
             // Clean up transmission buffer
             unset($this->activeTransmissions[$transmissionKey]);
@@ -884,7 +943,8 @@ class WebSocketServer implements MessageComponentInterface
 
     private function sendChannelHistory(ConnectionInterface $conn, string $channel)
     {
-        $messages = $this->getChannelHistory($channel);
+        // $messages = $this->getChannelHistory($channel);
+        $messages = $this->historyEnabled ? $this->getChannelHistory($channel) : [];
 
         $conn->send(json_encode([
             'type' => 'history_response',
