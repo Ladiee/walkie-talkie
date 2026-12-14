@@ -31,11 +31,11 @@ $width = $_GET['width'] ?? '100%';
 $height = $_GET['height'] ?? '300px';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Walkie Talkie - Channel <?php echo htmlspecialchars($channel); ?></title>
+    <title>Walkie Talkie - Canal <?php echo htmlspecialchars($channel); ?></title>
     <link rel="stylesheet" href="assets/style.css">
     <link rel="stylesheet" href="assets/embed.css">
     <style>
@@ -50,14 +50,13 @@ $height = $_GET['height'] ?? '300px';
 </head>
 <body class="embed-mode theme-<?php echo htmlspecialchars($theme); ?>">
 <?php
-// Include custom header template if it exists
 if (file_exists(__DIR__ . '/../templates/header.php')) {
     include __DIR__ . '/../templates/header.php';
 }
 ?>
     <div id="embed-app">
         <div class="embed-header">
-            <span class="channel-badge">Ch. <?php echo htmlspecialchars($channel); ?></span>
+            <span class="channel-badge">Canal <?php echo htmlspecialchars($channel); ?></span>
             <div id="connection-status" class="status disconnected">
                 <span class="status-dot"></span>
             </div>
@@ -67,7 +66,7 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
         <div class="embed-main">
             <div class="embed-channel-selector">
                 <input type="number" id="channel-input" min="1" max="999" value="<?php echo htmlspecialchars($channel); ?>" class="embed-channel-input">
-                <button id="join-channel-btn" class="embed-join-btn">Join</button>
+                <button id="join-channel-btn" class="embed-join-btn">Entrar</button>
             </div>
 
             <div id="speaking-indicator" class="speaking-indicator compact">
@@ -101,15 +100,13 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
 
         app.init();
 
-        // Update channel badge when channel changes
         app.on('channel_changed', (data) => {
             const channelBadge = document.querySelector('.channel-badge');
             if (channelBadge) {
-                channelBadge.textContent = `Ch. ${data.channel}`;
+                channelBadge.textContent = `Canal ${data.channel}`;
             }
         });
 
-        // Communicate with parent window if in iframe
         if (window.parent !== window) {
             app.on('connected', () => {
                 window.parent.postMessage({
@@ -134,7 +131,6 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
         }
     </script>
 <?php
-// Include custom footer template if it exists
 if (file_exists(__DIR__ . '/../templates/footer.php')) {
     include __DIR__ . '/../templates/footer.php';
 }

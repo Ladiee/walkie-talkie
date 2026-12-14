@@ -1,79 +1,94 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Walkie Talkie</title>
+    <title>Entrar - Walkie Talkie</title>
     <link rel="stylesheet" href="/assets/style.css">
     <style>
         .auth-container {
+            width: 100%;
             max-width: 400px;
-            margin: 50px auto;
-            padding: 30px;
-            background: var(--bg-color, #1a1a1a);
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            margin: 40px auto;
+            padding: 32px 26px;
+            background: var(--bg-device, #111622);
+            border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.14));
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
         }
 
         .auth-container h1 {
             text-align: center;
-            color: var(--text-color, #fff);
-            margin-bottom: 30px;
+            color: var(--text-primary, #f1f5f9);
+            font-size: 1.35rem;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            margin-bottom: 28px;
         }
 
         .auth-section {
-            margin-bottom: 40px;
+            margin-bottom: 24px;
         }
 
         .auth-section h2 {
-            color: var(--text-color, #fff);
-            font-size: 1.2em;
-            margin-bottom: 15px;
+            color: var(--text-secondary, #94a3b8);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 12px;
         }
 
         .auth-section input {
             width: 100%;
-            padding: 12px;
-            margin-bottom: 15px;
-            border: 1px solid #444;
-            border-radius: 6px;
-            background: #2a2a2a;
-            color: #fff;
-            font-size: 1em;
-            box-sizing: border-box;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.14));
+            border-radius: 10px;
+            background: var(--bg-input, #0d121c);
+            color: var(--text-primary, #f1f5f9);
+            font-size: 0.95rem;
+            transition: all 0.2s;
         }
 
         .auth-section input:focus {
             outline: none;
-            border-color: var(--primary-color, #4CAF50);
+            border-color: var(--accent-emerald, #10b981);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
         }
 
         .auth-section button {
             width: 100%;
-            padding: 14px;
+            padding: 13px;
             border: none;
-            border-radius: 6px;
-            background: var(--primary-color, #4CAF50);
-            color: white;
-            font-size: 1em;
-            font-weight: bold;
+            border-radius: 10px;
+            background: var(--accent-emerald, #10b981);
+            color: #042f2e;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
             cursor: pointer;
-            transition: background 0.3s;
+            transition: all 0.2s;
         }
 
         .auth-section button:hover {
-            background: var(--primary-hover, #45a049);
+            background: #34d399;
+            box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
         }
 
         .auth-section button:disabled {
-            background: #666;
+            background: #334155;
+            color: #64748b;
             cursor: not-allowed;
         }
 
         .divider {
             text-align: center;
-            margin: 30px 0;
-            color: #888;
+            margin: 24px 0;
+            color: var(--text-muted, #64748b);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
             position: relative;
         }
 
@@ -84,57 +99,44 @@
             top: 50%;
             width: 40%;
             height: 1px;
-            background: #444;
+            background: var(--border-subtle, rgba(148, 163, 184, 0.14));
         }
 
-        .divider::before {
-            left: 0;
-        }
-
-        .divider::after {
-            right: 0;
-        }
+        .divider::before { left: 0; }
+        .divider::after { right: 0; }
 
         .error-message {
-            color: #ff5252;
+            color: #f87171;
             padding: 12px;
-            margin-bottom: 15px;
-            border-radius: 6px;
-            background: rgba(255, 82, 82, 0.1);
-            border: 1px solid #ff5252;
+            margin-bottom: 16px;
+            border-radius: 10px;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            font-size: 0.88rem;
             display: none;
         }
 
-        .error-message.show {
-            display: block;
-        }
+        .error-message.show { display: block; }
 
         .info-message {
-            color: #888;
-            font-size: 0.9em;
-            margin-top: 10px;
+            color: var(--text-muted, #64748b);
+            font-size: 0.8rem;
+            margin-top: 8px;
             text-align: center;
-        }
-
-        .loading {
-            text-align: center;
-            color: #888;
-            padding: 20px;
         }
 
         .browser-support-warning {
-            background: rgba(255, 152, 0, 0.1);
-            border: 1px solid #ff9800;
-            color: #ff9800;
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            color: #fbbf24;
             padding: 12px;
             margin-bottom: 20px;
-            border-radius: 6px;
+            border-radius: 10px;
+            font-size: 0.85rem;
             display: none;
         }
 
-        .browser-support-warning.show {
-            display: block;
-        }
+        .browser-support-warning.show { display: block; }
     </style>
 </head>
 <body>
@@ -142,25 +144,25 @@
         <h1>🎙️ Walkie Talkie</h1>
 
         <div id="browserWarning" class="browser-support-warning">
-            ⚠️ Your browser may not support passkeys. Please use a modern browser like Chrome, Safari, or Edge.
+            ⚠️ Seu navegador pode não suportar chaves de acesso (passkeys). Use um navegador moderno como Chrome, Safari ou Edge.
         </div>
 
         <div id="errorMessage" class="error-message"></div>
 
         <div class="auth-section">
-            <h2>Create Account</h2>
-            <input type="text" id="registerUsername" placeholder="Choose a screen name" maxlength="20" autocomplete="username webauthn">
-            <button id="registerBtn">Register with Passkey</button>
-            <p class="info-message">Use biometrics or security key to create your account</p>
+            <h2>Criar Conta</h2>
+            <input type="text" id="registerUsername" placeholder="Escolha um nome de exibição" maxlength="20" autocomplete="username webauthn">
+            <button id="registerBtn">Cadastrar com Passkey</button>
+            <p class="info-message">Use biometria ou chave de segurança para criar sua conta</p>
         </div>
 
-        <div class="divider">OR</div>
+        <div class="divider">OU</div>
 
         <div class="auth-section">
-            <h2>Login</h2>
-            <input type="text" id="loginUsername" placeholder="Screen name" autocomplete="username webauthn">
-            <button id="loginBtn">Login with Passkey</button>
-            <p class="info-message">Use your existing passkey to sign in</p>
+            <h2>Entrar</h2>
+            <input type="text" id="loginUsername" placeholder="Nome de exibição" autocomplete="username webauthn">
+            <button id="loginBtn">Entrar com Passkey</button>
+            <p class="info-message">Use sua chave de acesso existente para entrar</p>
         </div>
     </div>
 

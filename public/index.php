@@ -31,14 +31,14 @@ header("Cache-Control: post-check=0, pre-check=0", false);
 header("Pragma: no-cache");
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Walkie Talkie</title>
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="assets/style.css?v=<?php echo time(); ?>">
-    <meta name="theme-color" content="#2196F3">
+    <meta name="theme-color" content="#111622">
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
     <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-192.png">
 </head>
@@ -50,46 +50,46 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
 }
 ?>
     <div id="app">
-        <!-- Notification container for error messages -->
+        <!-- Container de notificações para mensagens de erro -->
         <div id="notification-container" class="notification-container"></div>
 
         <header class="header">
-            <h1>🗣️ Walkie Talkie</h1>
+            <h1>📻 Walkie Talkie</h1>
             <div class="channel-info">
-                <span>Channel: <strong id="channel-display">1</strong></span>
-                <span id="participants-count">0 participants</span>
+                <span>Canal: <strong id="channel-display">1</strong></span>
+                <span id="participants-count">0 participantes</span>
             </div>
             <div id="auth-link" class="auth-link" style="display: none;">
-                <a href="/login.html" class="auth-link-btn">🔐 Login / Register</a>
+                <a href="/login.html" class="auth-link-btn">🔐 Entrar / Cadastrar</a>
             </div>
         </header>
 
         <main class="main">
             <div class="channel-selector">
-                <label for="channel-input">Channel:</label>
+                <label for="channel-input">Canal</label>
                 <input type="number" id="channel-input" min="1" max="999" value="1" class="channel-input">
-                <button id="join-channel-btn" class="join-btn">Join</button>
+                <button id="join-channel-btn" class="join-btn">Entrar</button>
             </div>
 
             <div class="status-panel">
                 <div id="connection-status" class="status disconnected">
                     <span class="status-dot"></span>
-                    <span class="status-text">Disconnected</span>
+                    <span class="status-text">Desconectado</span>
                 </div>
 
                 <div id="speaking-indicator" class="speaking-indicator">
-                    <span class="speaking-text">Someone is speaking...</span>
+                    <span class="speaking-text">Alguém está falando...</span>
                 </div>
             </div>
 
             <div class="controls">
                 <button id="ptt-button" class="ptt-button" disabled>
-                    <span class="ptt-icon">🎤</span>
-                    <span class="ptt-text">Hold to Talk</span>
+                    <span class="ptt-icon">🎙️</span>
+                    <span class="ptt-text">Segure para Falar</span>
                 </button>
 
                 <div class="volume-control">
-                    <label for="volume">Volume:</label>
+                    <label for="volume">Vol</label>
                     <input type="range" id="volume" min="0" max="100" value="50">
                 </div>
 
@@ -97,32 +97,33 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
                     <label for="courtesy-beep" class="checkbox-label">
                         <input type="checkbox" id="courtesy-beep" checked>
                         <span class="checkmark"></span>
-                        Courtesy Beep
+                        Bipe de Cortesia
                     </label>
                 </div>
             </div>
 
             <div class="instructions">
-                <p>Press and hold the microphone button to talk on the selected Channel</p>
-                <p>Make sure to allow microphone access when prompted</p>
+                <p>Pressione e segure o botão do microfone para falar no canal selecionado</p>
+                <p>Certifique-se de permitir o acesso ao microfone quando solicitado</p>
             </div>
 
             <div id="history-panel" class="history-panel">
                 <div class="history-header">
-                    <h3>Message History</h3>
+                    <h3>Histórico de Mensagens</h3>
                     <div class="history-controls">
-                        <button id="play-all-btn" class="play-all-btn">Play All</button>
-                        <button id="history-toggle" class="history-toggle-btn">Hide History</button>
+                        <button id="play-all-btn" class="play-all-btn">Ouvir Tudo</button>
+                        <button id="history-toggle" class="history-toggle-btn">Ocultar Histórico</button>
                     </div>
                 </div>
                 <div id="history-list" class="history-list">
-                    <div class="history-empty">No messages yet</div>
+                    <div class="history-empty">Nenhuma mensagem ainda</div>
                 </div>
             </div>
         </main>
 
         <footer class="footer">
-            <p><a href="https://github.com/awehttam/walkie-talkie-html5" target="_blank" rel="noopener noreferrer">Walkie Talkie</a> by awehttam</p>
+            <p><a href="https://github.com/awehttam/walkie-talkie-html5" target="_blank" rel="noopener noreferrer">Walkie Talkie</a> por awehttam</p>
+            <p class="footer-credits">Modificado por João Pedro Vasconcelos, Ladielma Teixeira e Thiago Sant’Anna</p>
         </footer>
     </div>
 
@@ -131,21 +132,17 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
         let deferredPrompt;
         let installButton;
 
-        // Service Worker registration with update handling
+        // Registro do Service Worker com verificação de atualizações
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js')
                 .then(registration => {
                     console.log('Service Worker registered:', registration);
-
-                    // Check for updates every time the page loads
                     registration.update();
 
-                    // Listen for waiting service worker
                     registration.addEventListener('updatefound', () => {
                         const newWorker = registration.installing;
                         newWorker.addEventListener('statechange', () => {
                             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                // New service worker is available
                                 showUpdateNotification(registration);
                             }
                         });
@@ -155,7 +152,6 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
                     console.error('Service Worker registration failed:', error);
                 });
 
-            // Listen for controller change (when new SW takes control)
             navigator.serviceWorker.addEventListener('controllerchange', () => {
                 console.log('Service Worker updated, reloading page');
                 window.location.reload();
@@ -164,21 +160,22 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
 
         function showUpdateNotification(registration) {
             const updateButton = document.createElement('button');
-            updateButton.textContent = '🔄 Update Available';
+            updateButton.textContent = '🔄 Atualização Disponível';
             updateButton.className = 'update-btn';
             updateButton.style.cssText = `
                 position: fixed;
-                top: 10px;
-                left: 10px;
-                background: #4CAF50;
-                color: white;
+                top: 12px;
+                left: 12px;
+                background: #10b981;
+                color: #042f2e;
+                font-weight: 700;
                 border: none;
-                padding: 8px 16px;
-                border-radius: 4px;
+                padding: 8px 14px;
+                border-radius: 8px;
                 cursor: pointer;
-                font-size: 14px;
+                font-size: 13px;
                 z-index: 1000;
-                animation: pulse 2s infinite;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
             `;
             updateButton.addEventListener('click', () => {
                 if (registration.waiting) {
@@ -188,7 +185,6 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
             });
             document.body.appendChild(updateButton);
 
-            // Auto-remove after 10 seconds if not clicked
             setTimeout(() => {
                 if (document.body.contains(updateButton)) {
                     updateButton.remove();
@@ -196,7 +192,7 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
             }, 10000);
         }
 
-        // PWA Install prompt handling
+        // Prompt de instalação PWA
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
@@ -206,20 +202,22 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
         function showInstallButton() {
             if (!installButton) {
                 installButton = document.createElement('button');
-                installButton.textContent = '📱 Install App';
+                installButton.textContent = '📲 Instalar App';
                 installButton.className = 'install-btn';
                 installButton.style.cssText = `
                     position: fixed;
-                    top: 10px;
-                    right: 10px;
-                    background: #2196F3;
-                    color: white;
-                    border: none;
-                    padding: 8px 16px;
-                    border-radius: 4px;
+                    top: 12px;
+                    right: 12px;
+                    background: #192132;
+                    color: #34d399;
+                    border: 1px solid rgba(16, 185, 129, 0.4);
+                    font-weight: 600;
+                    padding: 8px 14px;
+                    border-radius: 8px;
                     cursor: pointer;
-                    font-size: 14px;
+                    font-size: 13px;
                     z-index: 1000;
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
                 `;
                 installButton.addEventListener('click', installApp);
                 document.body.appendChild(installButton);
@@ -243,7 +241,6 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
             }
         }
 
-        // Hide install button if already installed
         window.addEventListener('appinstalled', () => {
             if (installButton) {
                 installButton.remove();
@@ -252,11 +249,9 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
             console.log('PWA was installed');
         });
 
-        // Get channel from URL parameter or default to 1
         const urlParams = new URLSearchParams(window.location.search);
         const initialChannel = urlParams.get('channel') || '1';
 
-        // Make app instance globally accessible for potential future use
         window.walkieTalkie = new WalkieTalkie({
             channel: initialChannel,
             configUrl: 'config.php'
@@ -264,7 +259,6 @@ if (file_exists(__DIR__ . '/../templates/header.php')) {
 
         walkieTalkie.init();
 
-        // Update URL when channel changes (optional)
         walkieTalkie.on('channel_changed', (data) => {
             const newUrl = new URL(window.location);
             newUrl.searchParams.set('channel', data.channel);
